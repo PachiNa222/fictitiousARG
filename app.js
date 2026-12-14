@@ -2,24 +2,79 @@
   "use strict";
   const C = window.ARG_CONTENT;
   const app = document.getElementById("app");
-  const params = new URLSearchParams(location.search);
-  let page = Math.max(1, Math.min(28, Number(params.get("page") || 1)));
+
+  // ページ番号と、ユーザーが指定したURLパスの対応表
+  const PAGE_PATHS = {
+    1: "shitsukan-university",
+    2: "message",
+    3: "facility",
+    4: "laboratories",
+    5: "circles",
+    6: "top",
+    7: "lab01",
+    8: "lab02",
+    9: "lab04",
+    10: "lab05",
+    11: "darkboard",
+    12: "lab03",
+    13: "tomoyandiary",
+    14: "tomoyandiary/ex01",
+    15: "tomoyandiary/ex02",
+    16: "tomoyandiary/ex03",
+    17: "wartwider-university/researcher-profile",
+    18: "wartwider-university/interview",
+    19: "lack-page-organization/login",
+    20: "lack-page-organization/staff043",
+    21: "lack-page-organization/the-library-of-babel",
+    22: "lack-page-organization/staff-roster",
+    23: "lack-page-organization/OMNIAINUNUM",
+    24: "lack-page-organization/endofpage",
+    25: "lack-page-organization/librarian-of-babel",
+    26: "lack-page-organization/LibrDeicide",
+    27: "clear-page",
+    28: "hits-page"
+  };
+  // 404.html が一時保存した直接アクセス先を復元する
+  const redirectedPath = sessionStorage.getItem("arg_redirect_path");
+  if (redirectedPath) {
+    sessionStorage.removeItem("arg_redirect_path");
+    history.replaceState({}, "", redirectedPath);
+  }
+  // app.js の配置場所から /fictitiousARG/ などのベースパスを自動取得
+  const BASE_PATH = new URL(".", document.currentScript.src).pathname;
+  const PATH_TO_PAGE = Object.fromEntries(Object.entries(PAGE_PATHS).map(([n, path]) => [path, Number(n)]));
   const STORAGE_KEY = "arg_progress_v1";
   const defaultState = { found: [1], blogUnlocked: [], orgAuthenticated: false, cleared: false, startedAt: Date.now(), currentPage: 1, consoleStep: 0 };
   let state = loadState();
-  if(!params.has("page")) page=Math.max(1,Math.min(28,Number(state.currentPage||1)));
   function loadState(){ try { return {...defaultState, ...JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")} } catch { return {...defaultState}; } }
   function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   function markFound(n){ if(!state.found.includes(n)){state.found.push(n);saveState();} }
   function isOrgAuth(){ return sessionStorage.getItem("arg_org_authenticated")==="1"; }
-  function route(n, replace=false){ const url=`?page=${n}`; if(replace) history.replaceState({page:n},"",url); else history.pushState({page:n},"",url); page=n; state.currentPage=n; saveState(); render(); window.scrollTo(0,0); }
-  window.addEventListener("popstate",()=>{page=Math.max(1,Math.min(28,Number(new URLSearchParams(location.search).get("page")||1)));state.currentPage=page;saveState();render();});
+  function pageUrl(n){ return BASE_PATH + PAGE_PATHS[n]; }
+  function pageFromLocation(){
+    const pathname = decodeURIComponent(location.pathname);
+    const relative = pathname.startsWith(BASE_PATH) ? pathname.slice(BASE_PATH.length) : pathname.replace(/^\/+/, "");
+    const normalized = relative.replace(/^\/+|\/+$/g, "");
+    if (Object.prototype.hasOwnProperty.call(PATH_TO_PAGE, normalized)) return PATH_TO_PAGE[normalized];
+    // 旧形式 ?page=番号 のURLも当面利用できるようにする
+    const legacy = new URLSearchParams(location.search).get("page");
+    if (legacy && Number.isInteger(Number(legacy)) && Number(legacy) >= 1 && Number(legacy) <= 28) return Number(legacy);
+    if (!normalized) return Math.max(1, Math.min(28, Number(state.currentPage || 1)));
+    return 1;
+  }
+  let page = pageFromLocation();
+  function route(n, replace=false){
+    const url = pageUrl(n);
+    if(replace) history.replaceState({page:n}, "", url); else history.pushState({page:n}, "", url);
+    page=n; state.currentPage=n; saveState(); render(); window.scrollTo(0,0);
+  }
+  window.addEventListener("popstate",()=>{page=pageFromLocation();state.currentPage=page;saveState();render();});
   const $ = (s, root=document) => root.querySelector(s);
   const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const nl = (s="") => esc(s).replace(/\n/g, "<br>");
   const img = (src, alt="", cls="content-image") => src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}">` : "";
   const go = n => route(n);
-  const link = (n, label, cls="text-link") => `<a class="${cls}" href="?page=${n}">${esc(label)}</a>`;
+  const link = (n, label, cls="text-link") => `<a class="${cls}" href="${pageUrl(n)}" data-go="${n}">${esc(label)}</a>`;
   const para = s => `<p>${nl(s)}</p>`;
   const getKey = n => String(C.searchKeys[n] || "").trim();
 
@@ -137,7 +192,7 @@
     const d=C.organization;
     if (page===19) return `<div class="site site-org">${searchBar()}<main class="org-login-wrap"><div class="org-symbol">◈</div><div class="org-overline">RESTRICTED ACCESS / AUTHORIZED PERSONNEL ONLY</div><h1>${esc(d.name)}</h1><p class="org-subtitle">内部ネットワーク認証システム</p>
       <form id="orgLoginForm" class="org-login"><label>USER ID<input id="orgUser" autocomplete="off" required></label><label>PASSWORD<input id="orgPass" type="password" required></label><button>認証</button><p id="orgError" class="org-error" aria-live="polite"></p></form><div class="org-footnote">不正アクセスは記録されます。</div></main></div>`;
-    if (page===20) return `<div class="site site-org">${searchBar()}<header class="org-top"><b>◈ ${esc(d.name)}</b><span>INTERNAL NETWORK　/　ACCESS GRANTED</span></header><main class="org-dashboard"><div class="org-overline">MEMBER PORTAL</div><h1>${esc(d.memberHome.title)}</h1><p>${esc(d.memberHome.welcome)}</p><div class="org-panel-grid"><a href="?page=21" class="org-panel"><small>DOCUMENT / 01</small><b>計画書</b><span>PROJECT DOCUMENT</span></a><a href="?page=22" class="org-panel"><small>PERSONNEL / 02</small><b>職員名簿</b><span>STAFF DIRECTORY</span></a></div><div class="org-status">SESSION STATUS: AUTHENTICATED</div></main></div>`;
+    if (page===20) return `<div class="site site-org">${searchBar()}<header class="org-top"><b>◈ ${esc(d.name)}</b><span>INTERNAL NETWORK　/　ACCESS GRANTED</span></header><main class="org-dashboard"><div class="org-overline">MEMBER PORTAL</div><h1>${esc(d.memberHome.title)}</h1><p>${esc(d.memberHome.welcome)}</p><div class="org-panel-grid"><a href="${pageUrl(21)}" data-go="21" class="org-panel"><small>DOCUMENT / 01</small><b>計画書</b><span>PROJECT DOCUMENT</span></a><a href="${pageUrl(22)}" data-go="22" class="org-panel"><small>PERSONNEL / 02</small><b>職員名簿</b><span>STAFF DIRECTORY</span></a></div><div class="org-status">SESSION STATUS: AUTHENTICATED</div></main></div>`;
     if (page===21) return `<div class="site site-org">${searchBar()}${orgNav()}<main class="org-document"><div class="doc-stamp">${esc(d.plan.classification)}</div><div class="doc-meta">${esc(d.plan.documentNo)}　/　${esc(d.plan.date)}</div><h1>${esc(d.plan.title)}</h1><div class="doc-rule"></div>${d.plan.sections.map(s=>`<section><h2>${esc(s.heading)}</h2><p>${nl(s.body)}</p></section>`).join("")}<div class="doc-sign">END OF DOCUMENT</div></main></div>`;
     return `<div class="site site-org">${searchBar()}${orgNav()}<main class="org-document"><div class="doc-meta">PERSONNEL FILE / INTERNAL</div><h1>${esc(d.staff.title)}</h1><table class="staff-table"><thead><tr><th>ID</th><th>氏名</th><th>所属</th><th>役割</th></tr></thead><tbody>${d.staff.members.map(m=>`<tr><td>${esc(m.id)}</td><td>${esc(m.name)}</td><td>${esc(m.department)}</td><td>${esc(m.role)}</td></tr>`).join("")}</tbody></table><div class="doc-sign">AUTHORIZED ACCESS ONLY</div></main></div>`;
   }
@@ -192,10 +247,10 @@
       if (!q) { results.classList.remove("hidden"); results.innerHTML="<p>検索キーワードを入力してください。</p>"; return; }
       const matches=Object.entries(C.searchKeys).filter(([n,keys]) => (Array.isArray(keys)?keys:[keys]).some(key=>String(key).trim().toLocaleLowerCase()===q));
       results.classList.remove("hidden");
-      if(matches.length){ results.innerHTML=`<h3>検索結果 (${matches.length})</h3>${matches.map(([n])=>`<p><a href="?page=${Number(n)}" data-go="${Number(n)}">ページ ${n} を開く</a></p>`).join("")}`; }
+      if(matches.length){ results.innerHTML=`<h3>検索結果 (${matches.length})</h3>${matches.map(([n])=>`<p><a href="${pageUrl(Number(n))}" data-go="${Number(n)}">ページ ${n} を開く</a></p>`).join("")}`; }
       else results.innerHTML="<p>該当するページはありません</p>";
     });
-    $("#foundToggle")?.addEventListener("click",()=>{const panel=$("#foundPanel");panel.classList.toggle("hidden");panel.innerHTML=`<h3>発見済みページ</h3>${state.found.slice().sort((a,b)=>a-b).map(n=>`<p><a href="?page=${n}" data-go="${n}">ページ ${n}</a></p>`).join("")||"<p>まだページを発見していません。</p>"}`;});
+    $("#foundToggle")?.addEventListener("click",()=>{const panel=$("#foundPanel");panel.classList.toggle("hidden");panel.innerHTML=`<h3>発見済みページ</h3>${state.found.slice().sort((a,b)=>a-b).map(n=>`<p><a href="${pageUrl(n)}" data-go="${n}">ページ ${n}</a></p>`).join("")||"<p>まだページを発見していません。</p>"}`;});
     $("#hintLink")?.addEventListener("click",()=>go(28));
     $("#settingsToggle")?.addEventListener("click",()=>$("#settingsPanel").classList.toggle("hidden"));
     $("#resetGame")?.addEventListener("click",()=>{if(confirm("保存された進行状況、認証状態、発見済みページを削除して最初からやり直しますか？")){localStorage.removeItem(STORAGE_KEY);[14,15,16].forEach(n=>localStorage.removeItem(`arg_blog_${n}`));sessionStorage.removeItem("arg_org_authenticated");state={...defaultState,startedAt:Date.now(),currentPage:1,consoleStep:0};saveState();route(1,true);}});
