@@ -15,7 +15,7 @@ window.ARG_CONTENT = {
   settings: {
     universityA: "漆栞大学",
     universityB: "Wartwider University",
-    siteTitle: "漆栞大学 公式ウェブサイト",
+    siteTitle: "漆栞大学 公式ウェブサイト　この物語はARG用に作られたフィクションです。",
     finalConsoleAttempts: 3,
     finalConsoleRequiredPages: [20, 21, 22]
   },
