@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ページを読み込んでいます</title>
+</head>
+<body>
+  <p>ページを読み込んでいます。</p>
+  <script>
+    (function () {
+      var requested = location.pathname + location.search + location.hash;
+      try { sessionStorage.setItem("arg_redirect_path", requested); } catch (e) {}
+      var path = location.pathname;
+      var marker = "/fictitiousARG/";
+      var markerIndex = path.indexOf(marker);
+      var base = markerIndex >= 0 ? path.slice(0, markerIndex + marker.length) : "/fictitiousARG/";
+      location.replace(base);
+    })();
+  </script>
+</body>
+</html>
